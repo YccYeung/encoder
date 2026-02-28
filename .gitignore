@@ -4,5 +4,6 @@ __pycache__/*
 python-*.exe
 build/*
 dist/*
+Encoded/*
 decoder*.spec
 encoder*.spec

@@ -17,9 +17,13 @@ def read_file(input_file, mode='rb', encoding=None):
         content = f.read()
     return content
 
-def write_file(output_file, content, mode='w', encoding=None):
-    with open(output_file, mode, encoding=encoding) as f:
+def write_file(output_file, content, mode='w', encoding=None):  
+    encoded_dir = "Encoded"
+    output_file_path = f"{encoded_dir}/{output_file}"
+    with open(output_file_path, mode, encoding=encoding) as f:
         f.write(content)
+        print(f"Encoded content written to: {output_file_path}")
+        f.close()
 
 def gzip_content(content):
     compressed = gzip.compress(content)
@@ -83,18 +87,21 @@ def gzip_wrap_in_html(encoded_content):
 def random_encoding(content):
     html_content = content.decode('utf-8')
     encoding_steps = random.randint(1, 10)
+    encoding_patterns = {
+        'None': ('base64', 'unicode', 'uri'),
+        'base64': ('unicode', 'uri'),
+        'unicode': ('base64', 'uri'),
+        'uri': ('base64', 'unicode')
+    }
     prev_encoding = None
-    prev_prev_encoding = None
-
+    encoding_flow = []
+    
     for _ in range(encoding_steps):
-        encoding_types = ['base64', 'unicode', 'uri']
-        if prev_encoding == 'unicode' and prev_prev_encoding != 'uri':
-            encoding_type = random.choice(['base64', 'unicode'])
-        elif prev_encoding == 'uri' and prev_prev_encoding != 'unicode':
-            encoding_type = random.choice(['base64', 'uri'])
+        if prev_encoding is None:
+            encoding_type = random.choice(encoding_patterns.get('None'))
         else:
-            encoding_type = random.choice(encoding_types)
-
+            encoding_type = random.choice(encoding_patterns.get(prev_encoding))
+            
         if encoding_type == 'base64':
             content = encode_base64(content)
             html_content = base64_wrap_in_html(content)
@@ -108,8 +115,11 @@ def random_encoding(content):
             html_content = unicode_wrap_in_html(content)
             content = html_content.encode('utf-8')
 
-        prev_prev_encoding = prev_encoding
         prev_encoding = encoding_type
+        encoding_flow.append(encoding_type)
+
+    print(f"Total encoding steps: {encoding_steps}")
+    print(f"Random encoding flow: original -> {' -> '.join(encoding_flow)}")
     return html_content
 
 def main(args):

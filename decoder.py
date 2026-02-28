@@ -38,6 +38,7 @@ def parse_decoding_arguments():
     parser.add_argument('input_html_file', type=str, help='Input HTML file')
     parser.add_argument('output_file', type=str, help='Output file')
     parser.add_argument('--cyberchef', action='store_true', help='Save CyberChef output to a file')
+    parser.add_argument('--step_mode', help='Decoder will do one step at a time and show what happens at each step')
     return parser.parse_args()
 
 def decode_base64(encoded_content):
