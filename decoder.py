@@ -6,6 +6,7 @@ import json
 import gzip
 import io
 from urllib.parse import unquote
+from readchar import readkey, key
 import magic
 
 
@@ -22,7 +23,9 @@ def read_file(input_file, mode='rb', encoding=None):
     return content
 
 def write_file(output_file, content, mode='w', encoding=None):
-    with open(output_file, mode, encoding=encoding) as f:
+    decoded_dir = "Decoded"
+    decoded_file_path = f"{decoded_dir}/{output_file}"
+    with open(decoded_file_path, mode, encoding=encoding) as f:
         f.write(content)
 
 class CustomHTMLParser(HTMLParser):
@@ -38,7 +41,7 @@ def parse_decoding_arguments():
     parser.add_argument('input_html_file', type=str, help='Input HTML file')
     parser.add_argument('output_file', type=str, help='Output file')
     parser.add_argument('--cyberchef', action='store_true', help='Save CyberChef output to a file')
-    parser.add_argument('--step_mode', help='Decoder will do one step at a time and show what happens at each step')
+    parser.add_argument('--step_mode', action='store_true', help='Decoder will do one step at a time and show what happens at each step')
     return parser.parse_args()
 
 def decode_base64(encoded_content):
@@ -86,10 +89,19 @@ def create_cyberchef_ops_json(encoding_steps):
 
     return json.dumps(cyberchef_ops, indent=2)
 
-def decode_random_encoding(script_content):
+def step_mode(decoded_content_snippet, current_encoding_step, next_encoding_step):
+    print(f"\nCurrent encoding step: {current_encoding_step} -> {next_encoding_step}")
+    print(f"Decoded content snippet (first 500 characters): \n{decoded_content_snippet[:500]}")
+    print("Press ENTER key to proceed to the next decoding step...")
+    while True:
+        k = readkey()
+        if k == key.ENTER:
+            break
+    
+def decode_random_encoding(script_content, step_mode_flag):
     decoded_content = script_content
     counters = {"base64": 0, "unicode": 0, "uri": 0, "gzip": 0}
-    encoding_steps = []
+    encoding_steps = ["Encoded content"]
 
     while True:
         updated = False
@@ -100,6 +112,8 @@ def decode_random_encoding(script_content):
             decoded_str = decode_base64(b64_match.group(2)).decode('utf-8')
             decoded_content = decoded_content.replace(b64_match.group(0), decoded_str)
             counters["base64"] += 1
+            if step_mode_flag:
+                step_mode(decoded_str, ''.join(encoding_steps[-1:]), "base64")
             encoding_steps.append("base64")
             updated = True
 
@@ -111,6 +125,8 @@ def decode_random_encoding(script_content):
             if decoded_str != encoded_str:
                 decoded_content = decoded_content.replace(unicode_match.group(0), decoded_str)
                 counters["unicode"] += 1
+                if step_mode_flag:
+                    step_mode(decoded_str, ''.join(encoding_steps[-1:]), "uricode")
                 encoding_steps.append("unicode")
                 updated = True
             else:
@@ -119,6 +135,8 @@ def decode_random_encoding(script_content):
                     if decoded_uri_str != encoded_str:
                         decoded_content = decoded_content.replace(unicode_match.group(0), decoded_uri_str)
                         counters["uri"] += 1
+                        if step_mode_flag:
+                            step_mode(decoded_str, ''.join(encoding_steps[-1:]), "uri")
                         encoding_steps.append("uri")
                         updated = True
                 except Exception as e:
@@ -130,10 +148,14 @@ def decode_random_encoding(script_content):
             decoded_str = decode_and_unzip_base64(gzip_match.group(1))
             decoded_content = decoded_content.replace(gzip_match.group(0), decoded_str)
             counters["gzip"] += 1
+            if step_mode_flag:
+                step_mode(decoded_str, ''.join(encoding_steps[-1:]), "gzip")
             encoding_steps.append("gzip")
             updated = True
 
         if not updated:
+            print("decoded_content snippet:", decoded_content[:200])  # Print the first 200 characters of the decoded content
+            print("\nNo more encodings detected. Decoding complete.")
             break
 
     for key, value in counters.items():
@@ -145,7 +167,9 @@ def decode_random_encoding(script_content):
 
 def scan_for_mime_types(output_file):
     mime = magic.Magic(mime=True)
-    with open(output_file, "rb") as f:
+    decoded_dir = "Decoded"
+    decoded_file_path = f"{decoded_dir}/{output_file}"
+    with open(decoded_file_path, "rb") as f:
         content = f.read()
         mime_type = mime.from_buffer(content)
         print(f"MIME Type: {mime_type}")
@@ -187,7 +211,9 @@ def scan_for_mime_types(output_file):
 
 def scan_for_script_tags(output_file):
     mime = magic.Magic(mime=True)
-    with open(output_file, "rb") as f:
+    decoded_dir = "Decoded"
+    decoded_file_path = f"{decoded_dir}/{output_file}"
+    with open(decoded_file_path, "rb") as f:
         content = f.read()
         mime_type = mime.from_buffer(content)
         
@@ -215,7 +241,7 @@ def scan_for_script_tags(output_file):
 
 def decode_main(args):
     script_content = extract_script_content(args.input_html_file)
-    decoded_content, encoding_steps = decode_random_encoding(script_content)
+    decoded_content, encoding_steps = decode_random_encoding(script_content, args.step_mode)
     write_file(args.output_file, decoded_content, mode='w', encoding='utf-8')
     scan_for_mime_types(args.output_file)
     scan_for_script_tags(args.output_file)
